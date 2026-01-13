@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ENHYPEN Photocard Archive</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font-family:-apple-system}
+header{text-align:center;padding:14px;font-weight:700;border-bottom:1px solid #222}
+
+.tabs,.controls{padding:10px}
+.tabs button{
+  padding:6px 12px;border-radius:20px;
+  border:1px solid #333;background:#000;color:#aaa
+}
+.tabs button.active{background:#fff;color:#000}
+
+.album{padding:10px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+
+.card-img{aspect-ratio:2/3;border-radius:6px;overflow:hidden}
+.card-img img{width:100%;height:100%;object-fit:cover}
+.card.owned img{filter:blur(2px) brightness(.6)}
+
+.card p{font-size:10px;text-align:center;color:#aaa;margin:4px 0}
+
+.card-edit{display:none}
+.edit .card-edit{display:block}
+
+.editor input,.editor select,textarea{
+  width:100%;padding:6px;margin-top:4px;
+  border-radius:6px;border:1px solid #333;
+  background:#000;color:#fff;font-size:11px
+}
+textarea{resize:none}
+
+</style>
+</head>
+
+<body>
+
+<header>ENHYPEN</header>
+
+<div class="tabs" id="tabs"></div>
+<div class="controls"><button onclick="toggleEdit()">수정하기</button></div>
+<div id="content"></div>
+
+<script>
+let data=JSON.parse(localStorage.getItem("poca"))||[
+  {name:"기본",cards:[]}
+];
+let edit=false,page="포카";
+
+const pages=["포카","구입","양도","교환"];
+const tabs=document.getElementById("tabs");
+
+pages.forEach(p=>{
+  const b=document.createElement("button");
+  b.innerText=p;
+  if(p===page)b.classList.add("active");
+  b.onclick=()=>{
+    document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    page=p;render();
+  };
+  tabs.appendChild(b);
+});
+
+function toggleEdit(){
+  edit=!edit;
+  document.body.classList.toggle("edit",edit);
+}
+
+function save(){
+  localStorage.setItem("poca",JSON.stringify(data));
+}
+
+function visible(c){
+  if(page==="포카"){
+    if((c.action==="양도"||c.action==="교환") && c.state==="완료")return false;
+    return true;
+  }
+  if(page==="구입") return c.action==="구매" && c.state==="예정";
+  if(page==="양도") return c.action==="양도";
+  if(page==="교환") return c.action==="교환";
+}
+
+function render(){
+  content.innerHTML="";
+  data.forEach((a,ai)=>{
+    const cards=a.cards.filter(visible);
+    if(!cards.length)return;
+
+    const g=document.createElement("div");
+    g.className="grid";
+
+    cards.forEach(c=>{
+      const ci=a.cards.indexOf(c);
+      const d=document.createElement("div");
+      d.className="card"+(c.owned?" owned":"");
+
+      d.innerHTML=`
+        <div class="card-img"><img src="${c.img||""}"></div>
+
+        <p>
+          ${c.type||"앨범"}
+          ${c.action && c.state ? `-${c.action}${c.state}` : ""}
+        </p>
+
+        ${
+          page!=="포카" && c.memo
+          ? `<p>${c.memo}</p>`
+          : ""
+        }
+
+        <div class="card-edit">
+          <select onchange="setAction(${ai},${ci},this.value)">
+            <option value="">상태없음</option>
+            <option value="구매" ${c.action==="구매"?"selected":""}>구매</option>
+            <option value="양도" ${c.action==="양도"?"selected":""}>양도</option>
+            <option value="교환" ${c.action==="교환"?"selected":""}>교환</option>
+          </select>
+
+          ${
+            c.action ? `
+            <select onchange="setState(${ai},${ci},this.value)">
+              <option value="">상태없음</option>
+              ${c.action==="구매"
+                ? `<option value="예정" ${c.state==="예정"?"selected":""}>구매예정</option>`
+                : ""
+              }
+              ${c.action==="양도"
+                ? `
+                  <option value="예정" ${c.state==="예정"?"selected":""}>양도예정</option>
+                  <option value="완료" ${c.state==="완료"?"selected":""}>양도완료</option>
+                `
+                : ""
+              }
+              ${c.action==="교환"
+                ? `
+                  <option value="예정" ${c.state==="예정"?"selected":""}>교환예정</option>
+                  <option value="완료" ${c.state==="완료"?"selected":""}>교환완료</option>
+                `
+                : ""
+              }
+            </select>
+            `
+            : ""
+          }
+
+          ${
+            c.action ? `
+            <textarea
+              placeholder="메모"
+              onchange="setMemo(${ai},${ci},this.value)"
+            >${c.memo||""}</textarea>
+            `
+            : ""
+          }
+        </div>
+      `;
+      g.appendChild(d);
+    });
+
+    content.appendChild(g);
+  });
+}
+
+function setAction(ai,ci,v){
+  const c=data[ai].cards[ci];
+  c.action=v;
+  c.state="";
+  c.memo="";
+  save();render();
+}
+
+function setState(ai,ci,v){
+  data[ai].cards[ci].state=v;
+  save();render();
+}
+
+function setMemo(ai,ci,v){
+  data[ai].cards[ci].memo=v;
+  save();
+}
+
+/* 테스트용 기본 포카 */
+if(!data[0].cards.length){
+  data[0].cards.push({
+    img:"",
+    type:"앨범",
+    action:"",
+    state:"",
+    memo:"",
+    owned:false
+  });
+  save();
+}
+
+render();
+</script>
+
+</body>
+</html>
